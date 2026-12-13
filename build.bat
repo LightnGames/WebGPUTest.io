@@ -5,5 +5,5 @@ if not defined EMSDK set "EMSDK=%~dp0..\emsdk"
 call "%EMSDK%\emsdk_env.bat" >nul 2>&1
 cd /d "%~dp0"
 if not exist build mkdir build
-call em++ src/main.cpp -o build/main.js -std=c++20 -O2 --use-port=emdawnwebgpu
+call em++ src/main.cpp -o build/main.js -std=c++26 -O2 -Wall --use-port=emdawnwebgpu
 exit /b %ERRORLEVEL%

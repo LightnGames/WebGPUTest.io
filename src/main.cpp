@@ -1,76 +1,261 @@
-// WebAssembly (C++) から WebGPU を呼び出して三角形を 1 つ描画する最小プログラム
+// WebAssembly (C++) + WebGPU による Visibility Buffer レンダリング
+//
+//   パス 1 (visibility.wgsl): 全メッシュを描き、三角形の ID だけを R32Uint に書く
+//   パス 2 (resolve.wgsl):    ID から頂点属性を復元し、見えているピクセルだけを陰影付けする
+#include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
+#include <webgpu/webgpu_cpp.h>
+
+#include <algorithm>
 #include <cstdio>
+#include <string>
 #include <utility>
 
-#include <webgpu/webgpu_cpp.h>
+#include "math.h"
+#include "scene.h"
+
+static const unsigned char kCommonWgsl[] = {
+#embed "shaders/common.wgsl"
+    , 0};
+static const unsigned char kVisibilityWgsl[] = {
+#embed "shaders/visibility.wgsl"
+    , 0};
+static const unsigned char kResolveWgsl[] = {
+#embed "shaders/resolve.wgsl"
+    , 0};
+
+static constexpr wgpu::TextureFormat kVisibilityFormat = wgpu::TextureFormat::R32Uint;
+static constexpr wgpu::TextureFormat kDepthFormat = wgpu::TextureFormat::Depth32Float;
+
+// shaders/common.wgsl の Frame
+struct FrameUniforms {
+  Mat4 viewProj;
+  Vec3 cameraPosition;
+  uint32_t debugView;
+  float resolution[2];
+  float padding[2];
+};
+static_assert(sizeof(FrameUniforms) == 96);
 
 static wgpu::Instance instance;
 static wgpu::Adapter adapter;
 static wgpu::Device device;
+static wgpu::Surface surface;
+static wgpu::TextureFormat surfaceFormat;
 
-static const char* kShader = R"(
-struct VertexOut {
-  @builtin(position) position : vec4f,
-  @location(0) color : vec3f,
-};
+static Scene scene;
+static wgpu::Buffer frameBuffer, vertexBuffer, indexBuffer, instanceBuffer, materialBuffer;
+static wgpu::RenderPipeline visibilityPipeline, resolvePipeline;
+static wgpu::BindGroup visibilityBindGroup;
 
-@vertex fn vs(@builtin(vertex_index) i : u32) -> VertexOut {
-  const positions = array(vec2f(0.0, 0.6), vec2f(-0.6, -0.6), vec2f(0.6, -0.6));
-  const colors = array(vec3f(1, 0, 0), vec3f(0, 1, 0), vec3f(0, 0, 1));
-  return VertexOut(vec4f(positions[i], 0, 1), colors[i]);
+// 画面サイズに依存するもの
+static uint32_t width, height;
+static wgpu::TextureView visibilityView, depthView;
+static wgpu::BindGroup resolveBindGroup;
+
+// ---- ページ (index.html) から操作する状態 ----
+
+static uint32_t debugView = 0;
+static bool animating = true;
+static float cameraYaw = 0.6f, cameraPitch = 0.42f, cameraDistance = 17.0f;
+
+extern "C" {
+EMSCRIPTEN_KEEPALIVE void SetDebugView(int view) { debugView = view; }
+EMSCRIPTEN_KEEPALIVE void SetAnimating(bool enabled) { animating = enabled; }
+EMSCRIPTEN_KEEPALIVE void Orbit(float yaw, float pitch) {
+  cameraYaw += yaw;
+  cameraPitch = std::clamp(cameraPitch + pitch, 0.02f, 1.5f);
+}
+EMSCRIPTEN_KEEPALIVE void Zoom(float scale) {
+  cameraDistance = std::clamp(cameraDistance * scale, 2.0f, 60.0f);
+}
 }
 
-@fragment fn fs(in : VertexOut) -> @location(0) vec4f {
-  return vec4f(in.color, 1);
-}
-)";
+// ---- 初期化 ----
 
-// device の準備ができたら呼ばれる。描画は 1 回だけ行う。
-static void Draw() {
-  // 1. HTML の <canvas id="canvas"> を描画先にする
+static wgpu::Buffer CreateBuffer(wgpu::BufferUsage usage, const void* data, size_t size) {
+  wgpu::BufferDescriptor desc{.usage = usage | wgpu::BufferUsage::CopyDst, .size = size};
+  wgpu::Buffer buffer = device.CreateBuffer(&desc);
+  if (data) device.GetQueue().WriteBuffer(buffer, 0, data, size);
+  return buffer;
+}
+
+template <typename T>
+static wgpu::Buffer CreateStorageBuffer(const std::vector<T>& data) {
+  return CreateBuffer(wgpu::BufferUsage::Storage, data.data(), data.size() * sizeof(T));
+}
+
+static wgpu::ShaderModule CreateShader(const unsigned char* source) {
+  const std::string code = std::string(reinterpret_cast<const char*>(kCommonWgsl)) +
+                           reinterpret_cast<const char*>(source);
+  wgpu::ShaderSourceWGSL wgsl;
+  wgsl.code = std::string_view(code);
+  wgpu::ShaderModuleDescriptor desc{.nextInChain = &wgsl};
+  return device.CreateShaderModule(&desc);
+}
+
+static void CreatePipelines() {
+  {
+    wgpu::ShaderModule shader = CreateShader(kVisibilityWgsl);
+    wgpu::ColorTargetState target{.format = kVisibilityFormat};
+    wgpu::FragmentState fragment{.module = shader, .targetCount = 1, .targets = &target};
+    wgpu::DepthStencilState depth{.format = kDepthFormat,
+                                  .depthWriteEnabled = true,
+                                  .depthCompare = wgpu::CompareFunction::Greater};
+    wgpu::RenderPipelineDescriptor desc{.label = "visibility",
+                                        .vertex = {.module = shader},
+                                        .primitive = {.cullMode = wgpu::CullMode::Back},
+                                        .depthStencil = &depth,
+                                        .fragment = &fragment};
+    visibilityPipeline = device.CreateRenderPipeline(&desc);
+  }
+  {
+    wgpu::ShaderModule shader = CreateShader(kResolveWgsl);
+    wgpu::ColorTargetState target{.format = surfaceFormat};
+    wgpu::FragmentState fragment{.module = shader, .targetCount = 1, .targets = &target};
+    wgpu::RenderPipelineDescriptor desc{
+        .label = "resolve", .vertex = {.module = shader}, .fragment = &fragment};
+    resolvePipeline = device.CreateRenderPipeline(&desc);
+  }
+}
+
+static void Initialize() {
   wgpu::EmscriptenSurfaceSourceCanvasHTMLSelector canvas;
   canvas.selector = "#canvas";
   wgpu::SurfaceDescriptor surfaceDesc{.nextInChain = &canvas};
-  wgpu::Surface surface = instance.CreateSurface(&surfaceDesc);
-
+  surface = instance.CreateSurface(&surfaceDesc);
   wgpu::SurfaceCapabilities capabilities;
   surface.GetCapabilities(adapter, &capabilities);
-  const wgpu::TextureFormat format = capabilities.formats[0];
+  surfaceFormat = capabilities.formats[0];
 
+  frameBuffer = CreateBuffer(wgpu::BufferUsage::Uniform, nullptr, sizeof(FrameUniforms));
+  vertexBuffer = CreateStorageBuffer(scene.vertices);
+  indexBuffer = CreateStorageBuffer(scene.indices);
+  instanceBuffer = CreateStorageBuffer(scene.instances);
+  materialBuffer = CreateStorageBuffer(scene.materials);
+
+  CreatePipelines();
+
+  const wgpu::BindGroupEntry entries[] = {
+      {.binding = 0, .buffer = frameBuffer},
+      {.binding = 1, .buffer = vertexBuffer},
+      {.binding = 2, .buffer = indexBuffer},
+      {.binding = 3, .buffer = instanceBuffer},
+  };
+  wgpu::BindGroupDescriptor desc{.layout = visibilityPipeline.GetBindGroupLayout(0),
+                                 .entryCount = std::size(entries),
+                                 .entries = entries};
+  visibilityBindGroup = device.CreateBindGroup(&desc);
+}
+
+// ---- 毎フレームの処理 ----
+
+static wgpu::TextureView CreateTarget(wgpu::TextureFormat format, wgpu::TextureUsage usage) {
+  wgpu::TextureDescriptor desc{
+      .usage = usage, .size = {.width = width, .height = height}, .format = format};
+  return device.CreateTexture(&desc).CreateView();
+}
+
+// canvas の表示サイズが変わっていたら、描画先を作り直す
+static void ResizeIfNeeded() {
+  double cssWidth, cssHeight;
+  emscripten_get_element_css_size("#canvas", &cssWidth, &cssHeight);
+  const double ratio = emscripten_get_device_pixel_ratio();
+  const uint32_t w = std::clamp(static_cast<int>(cssWidth * ratio), 1, 8192);
+  const uint32_t h = std::clamp(static_cast<int>(cssHeight * ratio), 1, 8192);
+  if (w == width && h == height) return;
+  width = w;
+  height = h;
+
+  emscripten_set_canvas_element_size("#canvas", width, height);
   wgpu::SurfaceConfiguration config{
-      .device = device, .format = format, .width = 512, .height = 512};
+      .device = device, .format = surfaceFormat, .width = width, .height = height};
   surface.Configure(&config);
 
-  // 2. シェーダーとパイプラインを作る
-  wgpu::ShaderSourceWGSL wgsl;
-  wgsl.code = kShader;
-  wgpu::ShaderModuleDescriptor shaderDesc{.nextInChain = &wgsl};
-  wgpu::ShaderModule shader = device.CreateShaderModule(&shaderDesc);
+  visibilityView = CreateTarget(kVisibilityFormat, wgpu::TextureUsage::RenderAttachment |
+                                                       wgpu::TextureUsage::TextureBinding);
+  depthView = CreateTarget(kDepthFormat, wgpu::TextureUsage::RenderAttachment);
 
-  wgpu::ColorTargetState target{.format = format};
-  wgpu::FragmentState fragment{
-      .module = shader, .targetCount = 1, .targets = &target};
-  wgpu::RenderPipelineDescriptor pipelineDesc{
-      .vertex = {.module = shader}, .fragment = &fragment};
-  wgpu::RenderPipeline pipeline = device.CreateRenderPipeline(&pipelineDesc);
+  const wgpu::BindGroupEntry entries[] = {
+      {.binding = 0, .buffer = frameBuffer},
+      {.binding = 1, .buffer = vertexBuffer},
+      {.binding = 2, .buffer = indexBuffer},
+      {.binding = 3, .buffer = instanceBuffer},
+      {.binding = 4, .buffer = materialBuffer},
+      {.binding = 5, .textureView = visibilityView},
+  };
+  wgpu::BindGroupDescriptor desc{.layout = resolvePipeline.GetBindGroupLayout(0),
+                                 .entryCount = std::size(entries),
+                                 .entries = entries};
+  resolveBindGroup = device.CreateBindGroup(&desc);
+}
 
-  // 3. 描画コマンドを記録して GPU に送る
+static void UpdateBuffers() {
+  static double previous = emscripten_get_now();
+  static float time = 0;
+  const double now = emscripten_get_now();
+  if (animating) {
+    time += static_cast<float>(std::min(now - previous, 100.0) * 0.001);
+    scene.Animate(time);
+    device.GetQueue().WriteBuffer(instanceBuffer, 0, scene.instances.data(),
+                                  scene.instances.size() * sizeof(Instance));
+  }
+  previous = now;
+
+  const Vec3 target{0, 0.8f, 0};
+  const Vec3 offset{std::cos(cameraPitch) * std::sin(cameraYaw), std::sin(cameraPitch),
+                    std::cos(cameraPitch) * std::cos(cameraYaw)};
+  const Vec3 eye = target + offset * cameraDistance;
+  const float aspect = static_cast<float>(width) / static_cast<float>(height);
+  const FrameUniforms uniforms{
+      .viewProj = Perspective(0.9f, aspect, 0.1f) * LookAt(eye, target),
+      .cameraPosition = eye,
+      .debugView = debugView,
+      .resolution = {static_cast<float>(width), static_cast<float>(height)}};
+  device.GetQueue().WriteBuffer(frameBuffer, 0, &uniforms, sizeof(uniforms));
+}
+
+static void Frame() {
+  ResizeIfNeeded();
+  UpdateBuffers();
+
   wgpu::SurfaceTexture surfaceTexture;
   surface.GetCurrentTexture(&surfaceTexture);
-
-  wgpu::RenderPassColorAttachment color{
-      .view = surfaceTexture.texture.CreateView(),
-      .loadOp = wgpu::LoadOp::Clear,
-      .storeOp = wgpu::StoreOp::Store,
-      .clearValue = {0.1, 0.1, 0.1, 1.0}};
-  wgpu::RenderPassDescriptor passDesc{.colorAttachmentCount = 1,
-                                      .colorAttachments = &color};
+  if (!surfaceTexture.texture) return;
 
   wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
-  wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&passDesc);
-  pass.SetPipeline(pipeline);
-  pass.Draw(3);
-  pass.End();
+  {
+    wgpu::RenderPassColorAttachment color{.view = visibilityView,
+                                          .loadOp = wgpu::LoadOp::Clear,
+                                          .storeOp = wgpu::StoreOp::Store,
+                                          .clearValue = {0, 0, 0, 0}};
+    wgpu::RenderPassDepthStencilAttachment depth{.view = depthView,
+                                                 .depthLoadOp = wgpu::LoadOp::Clear,
+                                                 .depthStoreOp = wgpu::StoreOp::Discard,
+                                                 .depthClearValue = 0.0f};  // reverse-Z
+    wgpu::RenderPassDescriptor desc{.label = "visibility",
+                                    .colorAttachmentCount = 1,
+                                    .colorAttachments = &color,
+                                    .depthStencilAttachment = &depth};
+    wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
+    pass.SetPipeline(visibilityPipeline);
+    pass.SetBindGroup(0, visibilityBindGroup);
+    for (const MeshDraw& draw : scene.draws)
+      pass.Draw(draw.indexCount, draw.instanceCount, 0, draw.firstInstance);
+    pass.End();
+  }
+  {
+    wgpu::RenderPassColorAttachment color{.view = surfaceTexture.texture.CreateView(),
+                                          .loadOp = wgpu::LoadOp::Clear,
+                                          .storeOp = wgpu::StoreOp::Store};
+    wgpu::RenderPassDescriptor desc{
+        .label = "resolve", .colorAttachmentCount = 1, .colorAttachments = &color};
+    wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
+    pass.SetPipeline(resolvePipeline);
+    pass.SetBindGroup(0, resolveBindGroup);
+    pass.Draw(3);
+    pass.End();
+  }
   wgpu::CommandBuffer commands = encoder.Finish();
   device.GetQueue().Submit(1, &commands);
 }
@@ -78,7 +263,7 @@ static void Draw() {
 int main() {
   instance = wgpu::CreateInstance();
 
-  // adapter と device の取得は非同期なので、コールバックをつないで Draw() に至る
+  // adapter と device の取得は非同期なので、コールバックをつないで描画ループに至る
   instance.RequestAdapter(
       nullptr, wgpu::CallbackMode::AllowSpontaneous,
       [](wgpu::RequestAdapterStatus status, wgpu::Adapter result,
@@ -95,6 +280,7 @@ int main() {
             [](const wgpu::Device&, wgpu::ErrorType, wgpu::StringView message) {
               fprintf(stderr, "WebGPU error: %.*s\n",
                       static_cast<int>(message.length), message.data);
+              emscripten_cancel_main_loop();  // 同じエラーを毎フレーム出さない
             });
         adapter.RequestDevice(
             &deviceDesc, wgpu::CallbackMode::AllowSpontaneous,
@@ -106,7 +292,8 @@ int main() {
                 return;
               }
               device = std::move(result);
-              Draw();
+              Initialize();
+              emscripten_set_main_loop(Frame, 0, false);
             });
       });
 }
