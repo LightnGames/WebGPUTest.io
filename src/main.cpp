@@ -16,6 +16,7 @@
 #include "frame_timer.h"
 #include "gpu_device.h"
 #include "gpu_timer.h"
+#include "render_graph.h"
 #include "scene.h"
 
 static const unsigned char kCommonWgsl[] = {
@@ -51,11 +52,8 @@ static Scene scene;
 static wgpu::Buffer frameBuffer, vertexBuffer, indexBuffer, instanceBuffer, materialBuffer;
 static wgpu::RenderPipeline visibilityPipeline, resolvePipeline;
 static wgpu::BindGroup visibilityBindGroup;
-
-// 画面サイズに依存するもの
-static u32 width, height;
-static wgpu::TextureView visibilityView, depthView;
-static wgpu::BindGroup resolveBindGroup;
+static RenderGraph graph;
+static u32 width, height;  // 画面サイズ
 
 // 計測
 static FrameTimer frameTimer;
@@ -150,13 +148,7 @@ static void Initialize() {
 
 // ---- 毎フレームの処理 ----
 
-static wgpu::TextureView CreateTarget(wgpu::TextureFormat format, wgpu::TextureUsage usage) {
-  wgpu::TextureDescriptor desc{
-      .usage = usage, .size = {.width = width, .height = height}, .format = format};
-  return gpu.Get().CreateTexture(&desc).CreateView();
-}
-
-// canvas の表示サイズが変わっていたら、描画先を作り直す
+// canvas の表示サイズが変わっていたら、解像度を合わせる
 static void ResizeIfNeeded() {
   double cssWidth, cssHeight;
   emscripten_get_element_css_size("#canvas", &cssWidth, &cssHeight);
@@ -171,11 +163,10 @@ static void ResizeIfNeeded() {
   wgpu::SurfaceConfiguration config{
       .device = gpu.Get(), .format = surfaceFormat, .width = width, .height = height};
   surface.Configure(&config);
+}
 
-  visibilityView = CreateTarget(kVisibilityFormat, wgpu::TextureUsage::RenderAttachment |
-                                                       wgpu::TextureUsage::TextureBinding);
-  depthView = CreateTarget(kDepthFormat, wgpu::TextureUsage::RenderAttachment);
-
+// Visibility Buffer はグラフが作り直すことがあるので、毎フレーム作る
+static wgpu::BindGroup CreateResolveBindGroup(const wgpu::TextureView& visibilityView) {
   const wgpu::BindGroupEntry entries[] = {
       {.binding = 0, .buffer = frameBuffer},
       {.binding = 1, .buffer = vertexBuffer},
@@ -187,7 +178,7 @@ static void ResizeIfNeeded() {
   wgpu::BindGroupDescriptor desc{.layout = resolvePipeline.GetBindGroupLayout(0),
                                  .entryCount = std::size(entries),
                                  .entries = entries};
-  resolveBindGroup = gpu.Get().CreateBindGroup(&desc);
+  return gpu.Get().CreateBindGroup(&desc);
 }
 
 static void UpdateBuffers() {
@@ -220,41 +211,30 @@ static void Render() {
   surface.GetCurrentTexture(&surfaceTexture);
   if (!surfaceTexture.texture) return;
 
+  const TextureHandle visibility =
+      graph.CreateTexture("visibility", kVisibilityFormat, width, height);
+  const TextureHandle depth = graph.CreateTexture("depth", kDepthFormat, width, height);
+  const TextureHandle screen =
+      graph.ImportTexture("screen", surfaceTexture.texture.CreateView());
+
+  graph.AddPass({.name = "VisibilityPass", .color = visibility, .depth = depth},
+                [](const wgpu::RenderPassEncoder& pass) {
+                  pass.SetPipeline(visibilityPipeline);
+                  pass.SetBindGroup(0, visibilityBindGroup);
+                  for (const MeshDraw& draw : scene.draws)
+                    pass.Draw(draw.indexCount, draw.instanceCount, 0, draw.firstInstance);
+                });
+  graph.AddPass({.name = "ResolvePass", .reads = {visibility}, .color = screen},
+                [visibility](const wgpu::RenderPassEncoder& pass) {
+                  pass.SetPipeline(resolvePipeline);
+                  pass.SetBindGroup(0, CreateResolveBindGroup(graph.View(visibility)));
+                  pass.Draw(3);
+                });
+
   wgpu::CommandEncoder encoder = gpu.Get().CreateCommandEncoder();
-  {
-    wgpu::RenderPassColorAttachment color{.view = visibilityView,
-                                          .loadOp = wgpu::LoadOp::Clear,
-                                          .storeOp = wgpu::StoreOp::Store,
-                                          .clearValue = {0, 0, 0, 0}};
-    wgpu::RenderPassDepthStencilAttachment depth{.view = depthView,
-                                                 .depthLoadOp = wgpu::LoadOp::Clear,
-                                                 .depthStoreOp = wgpu::StoreOp::Discard,
-                                                 .depthClearValue = 0.0f};  // reverse-Z
-    wgpu::RenderPassDescriptor desc{.label = "visibility",
-                                    .colorAttachmentCount = 1,
-                                    .colorAttachments = &color,
-                                    .depthStencilAttachment = &depth,
-                                    .timestampWrites = gpuTimer.Begin()};
-    wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
-    pass.SetPipeline(visibilityPipeline);
-    pass.SetBindGroup(0, visibilityBindGroup);
-    for (const MeshDraw& draw : scene.draws)
-      pass.Draw(draw.indexCount, draw.instanceCount, 0, draw.firstInstance);
-    pass.End();
-  }
-  {
-    wgpu::RenderPassColorAttachment color{.view = surfaceTexture.texture.CreateView(),
-                                          .loadOp = wgpu::LoadOp::Clear,
-                                          .storeOp = wgpu::StoreOp::Store};
-    wgpu::RenderPassDescriptor desc{.label = "resolve",
-                                    .colorAttachmentCount = 1,
-                                    .colorAttachments = &color,
-                                    .timestampWrites = gpuTimer.End()};
-    wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
-    pass.SetPipeline(resolvePipeline);
-    pass.SetBindGroup(0, resolveBindGroup);
-    pass.Draw(3);
-    pass.End();
+  if (!graph.Execute(gpu, encoder, gpuTimer)) {
+    emscripten_cancel_main_loop();  // 同じエラーを毎フレーム出さない
+    return;
   }
   gpuTimer.Resolve(encoder);
   wgpu::CommandBuffer commands = encoder.Finish();

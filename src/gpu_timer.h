@@ -6,7 +6,7 @@
 #include "frame_timer.h"
 #include "gpu_device.h"
 
-// 最初のパスに Begin()、最後のパスに End() を渡し、その間にかかった時間を測る。
+// 最初のパスの開始から最後のパスの終了までにかかった時間を測る。
 // 結果は数フレーム遅れて届くので、読み戻し用のバッファを使い回す。
 // device に timestamp-query 機能がなければ何もしない。
 class GpuTimer {
@@ -22,6 +22,8 @@ class GpuTimer {
     begin_ = {
         .querySet = querySet, .beginningOfPassWriteIndex = 0, .endOfPassWriteIndex = 1};
     end_ = {.querySet = querySet, .beginningOfPassWriteIndex = 2, .endOfPassWriteIndex = 3};
+    single_ = {
+        .querySet = querySet, .beginningOfPassWriteIndex = 0, .endOfPassWriteIndex = 3};
     resolved_ = gpu.CreateBuffer(
         wgpu::BufferUsage::QueryResolve | wgpu::BufferUsage::CopySrc, nullptr, kSize);
     for (Readback& readback : readbacks_)
@@ -29,8 +31,12 @@ class GpuTimer {
   }
 
   bool Supported() const { return supported_; }
-  const wgpu::PassTimestampWrites* Begin() const { return supported_ ? &begin_ : nullptr; }
-  const wgpu::PassTimestampWrites* End() const { return supported_ ? &end_ : nullptr; }
+
+  // 各パスの timestampWrites に渡す値
+  const wgpu::PassTimestampWrites* PassWrites(bool isFirst, bool isLast) const {
+    if (!supported_ || (!isFirst && !isLast)) return nullptr;
+    return isFirst && isLast ? &single_ : isFirst ? &begin_ : &end_;
+  }
 
   // 全パスを記録したあと、Finish() の前に呼ぶ
   void Resolve(const wgpu::CommandEncoder& encoder) {
@@ -75,7 +81,7 @@ class GpuTimer {
   };
 
   bool supported_ = false;
-  wgpu::PassTimestampWrites begin_, end_;
+  wgpu::PassTimestampWrites begin_, end_, single_;
   wgpu::Buffer resolved_;
   Readback readbacks_[4];
   Readback* pending_ = nullptr;
