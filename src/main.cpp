@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "frame_timer.h"
 #include "gpu_device.h"
 #include "math.h"
 #include "scene.h"
@@ -72,6 +73,11 @@ EMSCRIPTEN_KEEPALIVE void Zoom(f32 scale) {
   cameraDistance = std::clamp(cameraDistance * scale, 2.0f, 60.0f);
 }
 }
+
+// 計測結果をページに渡す
+EM_JS(void, ShowFrameStats, (f32 fps, f32 averageMs, f32 maxMs), {
+  Module.onFrameStats(fps, averageMs, maxMs);
+});
 
 // ---- 初期化 ----
 
@@ -202,7 +208,15 @@ static void UpdateBuffers() {
   gpu.Get().GetQueue().WriteBuffer(frameBuffer, 0, &uniforms, sizeof(uniforms));
 }
 
+static void MeasureFrameRate() {
+  static FrameTimer timer;
+  FrameStats stats;
+  if (timer.Tick(emscripten_get_now(), stats))
+    ShowFrameStats(stats.fps, stats.averageMs, stats.maxMs);
+}
+
 static void Frame() {
+  MeasureFrameRate();
   ResizeIfNeeded();
   UpdateBuffers();
 

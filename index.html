@@ -17,6 +17,12 @@
     #panel summary { cursor: pointer; font-weight: 600; }
     #panel label { display: block; padding: 1px 0; cursor: pointer; }
     #panel p { margin: 8px 0; color: #bbb; font-size: 12px; min-height: 3em; }
+    #stats {
+      position: fixed; top: 12px; right: 12px; padding: 6px 10px; border-radius: 8px;
+      background: rgb(0 0 0 / 75%); text-align: right; font-size: 12px;
+      font-variant-numeric: tabular-nums; pointer-events: none;
+    }
+    #stats strong { display: block; font-size: 16px; }
     #log { position: fixed; bottom: 0; left: 0; margin: 12px; color: #ff9a9a; white-space: pre-wrap; }
   </style>
 </head>
@@ -27,7 +33,13 @@
     <div id="views" role="radiogroup" aria-label="表示モード"></div>
     <p id="description"></p>
     <label><input type="checkbox" id="animate" checked> アニメーション</label>
+    <label><input type="checkbox" id="show-stats" checked autocomplete="off"> フレームレート</label>
   </details>
+  <div id="stats">
+    <strong id="fps">-- FPS</strong>
+    <div id="average-ms">平均 -- ms</div>
+    <div id="max-ms">最大 -- ms</div>
+  </div>
   <pre id="log"></pre>
   <script>
     // src/shaders/resolve.wgsl の VIEW_* と同じ順番
@@ -62,7 +74,15 @@
     selectView(0);
     $("animate").addEventListener("change", (e) => ready && Module._SetAnimating(e.target.checked));
 
+    $("show-stats").addEventListener("change", (e) => $("stats").hidden = !e.target.checked);
+
     var Module = {
+      // C++ の FrameTimer が 0.5 秒ごとに呼ぶ
+      onFrameStats(fps, averageMs, maxMs) {
+        $("fps").textContent = `${fps.toFixed(0)} FPS`;
+        $("average-ms").textContent = `平均 ${averageMs.toFixed(1)} ms`;
+        $("max-ms").textContent = `最大 ${maxMs.toFixed(1)} ms`;
+      },
       onRuntimeInitialized() {
         ready = true;
         selectView(Number(document.querySelector("input[name=view]:checked").value));
