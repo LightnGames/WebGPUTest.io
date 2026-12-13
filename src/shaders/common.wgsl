@@ -17,11 +17,11 @@ struct Instance {
   firstIndex : u32,
   material : u32,
 };
+// vec4f だけで構成する。vec3f の直後に f32 を置いた構造体を関数へ値渡しすると、
+// Android (Galaxy) で f32 のメンバーが 1 つずつずれて読まれ、陰影が壊れたため。
 struct Material {
-  color : vec3f,
-  roughness : f32,
-  metallic : f32,
-  checker : f32,
+  colorRoughness : vec4f,   // rgb = 色, a = roughness
+  metallicChecker : vec4f,  // x = metallic, y = checker, zw = 未使用
 };
 
 @group(0) @binding(0) var<uniform> frame : Frame;

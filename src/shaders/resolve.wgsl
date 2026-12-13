@@ -62,18 +62,18 @@ fn filteredChecker(uv : vec2f, dx : vec2f, dy : vec2f) -> f32 {
   return 0.5 - 0.5 * i.x * i.y;
 }
 
-fn shade(material : Material, baseColor : vec3f, n : vec3f, v : vec3f) -> vec3f {
+fn shade(baseColor : vec3f, roughness : f32, metallic : f32, n : vec3f, v : vec3f) -> vec3f {
   let l = normalize(SUN_DIRECTION);
   let h = normalize(l + v);
   let nl = max(dot(n, l), 0);
   let nv = max(dot(n, v), 1e-3);
   let nh = max(dot(n, h), 0);
 
-  let f0 = mix(vec3f(0.04), baseColor, material.metallic);
-  let diffuseColor = baseColor * (1 - material.metallic);
+  let f0 = mix(vec3f(0.04), baseColor, metallic);
+  let diffuseColor = baseColor * (1 - metallic);
 
   // 太陽光 (GGX)
-  let a = material.roughness * material.roughness;
+  let a = roughness * roughness;
   let d = nh * nh * (a * a - 1) + 1;
   let distribution = a * a / (PI * d * d);
   let k = a * 0.5;
@@ -181,13 +181,15 @@ fn heat(value : f32) -> vec3f {
   }
 
   // 4. シェーディング
-  var baseColor = material.color;
-  if (material.checker > 0) {
-    let s = material.checker;
+  let roughness = material.colorRoughness.a;
+  let metallic = material.metallicChecker.x;
+  let s = material.metallicChecker.y;
+  var baseColor = material.colorRoughness.rgb;
+  if (s > 0) {
     baseColor *= mix(0.35, 1.0, filteredChecker(uv * s, uvDx * s, uvDy * s));
   }
   let toCamera = frame.cameraPosition - worldPosition;
-  var color = shade(material, baseColor, normal, normalize(toCamera));
+  var color = shade(baseColor, roughness, metallic, normal, normalize(toCamera));
   let fog = length(toCamera) * 0.016;
   color = mix(SKY, color, exp(-fog * fog));
 
