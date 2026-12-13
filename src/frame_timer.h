@@ -2,7 +2,7 @@
 #pragma once
 #include <limits>
 
-#include "types.h"
+#include "core/types.h"
 
 // 前回の Take() 以降に追加された値の平均
 class Average {

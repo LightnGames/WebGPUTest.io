@@ -11,12 +11,12 @@
 #include <string>
 #include <utility>
 
+#include "core/math.h"
+#include "core/types.h"
 #include "frame_timer.h"
 #include "gpu_device.h"
 #include "gpu_timer.h"
-#include "math.h"
 #include "scene.h"
-#include "types.h"
 
 static const unsigned char kCommonWgsl[] = {
 #embed "shaders/common.wgsl"

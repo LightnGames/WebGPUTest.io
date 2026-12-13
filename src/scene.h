@@ -6,13 +6,13 @@
 #include <utility>
 #include <vector>
 
+#include "core/math.h"
+#include "core/types.h"
 #include "material.h"
 #include "material_loader.h"
-#include "math.h"
 #include "mesh.h"
 #include "obj_loader.h"
 #include "scene_loader.h"
-#include "types.h"
 
 // shaders/common.wgsl の Instance とメモリ配置を合わせること
 struct Instance {

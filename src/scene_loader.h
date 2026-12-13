@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
-#include "math.h"
-#include "yaml.h"
+#include "core/math.h"
+#include "core/yaml.h"
 
 // シーンに置く物体 1 つ
 struct SceneObject {
@@ -14,7 +14,7 @@ struct SceneObject {
   bool rotate = true;
 };
 
-// .scene は YAML の配列で書く (使える範囲は yaml.h を参照)
+// .scene は YAML の配列で書く (使える範囲は core/yaml.h を参照)
 //
 //   - model: sphere.obj
 //     material: red

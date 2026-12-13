@@ -2,11 +2,11 @@
 #pragma once
 #include <initializer_list>
 
+#include "core/types.h"
+#include "core/yaml.h"
 #include "material.h"
-#include "types.h"
-#include "yaml.h"
 
-// .mat は YAML で書く (使える範囲は yaml.h を参照)
+// .mat は YAML で書く (使える範囲は core/yaml.h を参照)
 //
 //   color: [1.0, 0.71, 0.29]
 //   roughness: 0.25

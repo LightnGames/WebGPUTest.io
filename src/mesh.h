@@ -2,8 +2,8 @@
 #pragma once
 #include <vector>
 
-#include "math.h"
-#include "types.h"
+#include "core/math.h"
+#include "core/types.h"
 
 // shaders/common.wgsl の Vertex とメモリ配置を合わせること
 struct Vertex {

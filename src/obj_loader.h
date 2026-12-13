@@ -11,10 +11,10 @@
 #include <utility>
 #include <vector>
 
-#include "file.h"
-#include "math.h"
+#include "core/file.h"
+#include "core/math.h"
+#include "core/types.h"
 #include "mesh.h"
-#include "types.h"
 
 // 対応: v, vt, vn, f (多角形は扇状に三角形へ分割、負の番号も可)
 // 無視: マテリアルやグループなど、それ以外の行

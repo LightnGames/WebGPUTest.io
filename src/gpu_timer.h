@@ -2,9 +2,9 @@
 #pragma once
 #include <webgpu/webgpu_cpp.h>
 
+#include "core/types.h"
 #include "frame_timer.h"
 #include "gpu_device.h"
-#include "types.h"
 
 // 最初のパスに Begin()、最後のパスに End() を渡し、その間にかかった時間を測る。
 // 結果は数フレーム遅れて届くので、読み戻し用のバッファを使い回す。
