@@ -13,6 +13,7 @@
 
 #include "frame_timer.h"
 #include "gpu_device.h"
+#include "gpu_timer.h"
 #include "math.h"
 #include "scene.h"
 #include "types.h"
@@ -56,6 +57,11 @@ static u32 width, height;
 static wgpu::TextureView visibilityView, depthView;
 static wgpu::BindGroup resolveBindGroup;
 
+// 計測
+static FrameTimer frameTimer;
+static Average cpuTime;
+static GpuTimer gpuTimer;
+
 // ---- ページ (index.html) から操作する状態 ----
 
 static u32 debugView = 0;
@@ -74,9 +80,9 @@ EMSCRIPTEN_KEEPALIVE void Zoom(f32 scale) {
 }
 }
 
-// 計測結果をページに渡す
-EM_JS(void, ShowFrameStats, (f32 fps, f32 averageMs, f32 maxMs), {
-  Module.onFrameStats(fps, averageMs, maxMs);
+// 計測結果をページに渡す。gpuMs は計測できない端末では負、結果待ちなら NaN
+EM_JS(void, ShowStats, (f32 fps, f32 cpuMs, f32 gpuMs, u32 vertices, u32 triangles, u32 instances), {
+  Module.onStats({ fps, cpuMs, gpuMs, vertices, triangles, instances });
 });
 
 // ---- 初期化 ----
@@ -128,6 +134,7 @@ static void Initialize() {
   materialBuffer = gpu.CreateStorageBuffer(scene.materials);
 
   CreatePipelines();
+  gpuTimer.Initialize(gpu);
 
   const wgpu::BindGroupEntry entries[] = {
       {.binding = 0, .buffer = frameBuffer},
@@ -208,18 +215,7 @@ static void UpdateBuffers() {
   gpu.Get().GetQueue().WriteBuffer(frameBuffer, 0, &uniforms, sizeof(uniforms));
 }
 
-static void MeasureFrameRate() {
-  static FrameTimer timer;
-  FrameStats stats;
-  if (timer.Tick(emscripten_get_now(), stats))
-    ShowFrameStats(stats.fps, stats.averageMs, stats.maxMs);
-}
-
-static void Frame() {
-  MeasureFrameRate();
-  ResizeIfNeeded();
-  UpdateBuffers();
-
+static void Render() {
   wgpu::SurfaceTexture surfaceTexture;
   surface.GetCurrentTexture(&surfaceTexture);
   if (!surfaceTexture.texture) return;
@@ -237,7 +233,8 @@ static void Frame() {
     wgpu::RenderPassDescriptor desc{.label = "visibility",
                                     .colorAttachmentCount = 1,
                                     .colorAttachments = &color,
-                                    .depthStencilAttachment = &depth};
+                                    .depthStencilAttachment = &depth,
+                                    .timestampWrites = gpuTimer.Begin()};
     wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
     pass.SetPipeline(visibilityPipeline);
     pass.SetBindGroup(0, visibilityBindGroup);
@@ -249,16 +246,35 @@ static void Frame() {
     wgpu::RenderPassColorAttachment color{.view = surfaceTexture.texture.CreateView(),
                                           .loadOp = wgpu::LoadOp::Clear,
                                           .storeOp = wgpu::StoreOp::Store};
-    wgpu::RenderPassDescriptor desc{
-        .label = "resolve", .colorAttachmentCount = 1, .colorAttachments = &color};
+    wgpu::RenderPassDescriptor desc{.label = "resolve",
+                                    .colorAttachmentCount = 1,
+                                    .colorAttachments = &color,
+                                    .timestampWrites = gpuTimer.End()};
     wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
     pass.SetPipeline(resolvePipeline);
     pass.SetBindGroup(0, resolveBindGroup);
     pass.Draw(3);
     pass.End();
   }
+  gpuTimer.Resolve(encoder);
   wgpu::CommandBuffer commands = encoder.Finish();
   gpu.Get().GetQueue().Submit(1, &commands);
+  gpuTimer.Read();
+}
+
+static void Frame() {
+  const double start = emscripten_get_now();
+  ResizeIfNeeded();
+  UpdateBuffers();
+  Render();
+  cpuTime.Add(emscripten_get_now() - start);
+
+  if (frameTimer.Tick(start)) {
+    const SceneStats stats = scene.Stats();
+    ShowStats(frameTimer.Fps(), cpuTime.Take(),
+              gpuTimer.Supported() ? gpuTimer.TakeAverageMs() : -1.0f, stats.vertices,
+              stats.triangles, stats.instances);
+  }
 }
 
 int main() {
@@ -277,6 +293,12 @@ int main() {
         adapter = std::move(result);
 
         wgpu::DeviceDescriptor deviceDesc;
+        // GPU 時間の計測用。なくても描画はできるので、対応端末でだけ有効にする
+        const wgpu::FeatureName timestampQuery = wgpu::FeatureName::TimestampQuery;
+        if (adapter.HasFeature(timestampQuery)) {
+          deviceDesc.requiredFeatureCount = 1;
+          deviceDesc.requiredFeatures = &timestampQuery;
+        }
         deviceDesc.SetUncapturedErrorCallback(
             [](const wgpu::Device&, wgpu::ErrorType, wgpu::StringView message) {
               fprintf(stderr, "WebGPU error: %.*s\n",

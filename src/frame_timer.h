@@ -1,20 +1,35 @@
-// 描画ループのフレームレート計測
+// フレームレートと処理時間の集計
 #pragma once
-#include <algorithm>
+#include <limits>
 
 #include "types.h"
 
-struct FrameStats {
-  f32 fps;
-  f32 averageMs;  // フレーム間隔の平均
-  f32 maxMs;      // フレーム間隔の最大 (引っかかりの目安)
+// 前回の Take() 以降に追加された値の平均
+class Average {
+ public:
+  void Add(double value) {
+    total_ += value;
+    ++count_;
+  }
+  // 平均を返して集計をやり直す。値が 1 つもなければ NaN
+  f32 Take() {
+    const double average =
+        count_ ? total_ / count_ : std::numeric_limits<double>::quiet_NaN();
+    total_ = 0;
+    count_ = 0;
+    return static_cast<f32>(average);
+  }
+
+ private:
+  double total_ = 0;
+  u32 count_ = 0;
 };
 
 class FrameTimer {
  public:
   // 毎フレーム 1 回、現在時刻 (ミリ秒) を渡して呼ぶ。
-  // 計測区間が終わったフレームだけ true を返し、stats に結果を書く。
-  bool Tick(double now, FrameStats& stats) {
+  // 計測区間が終わったフレームだけ true を返し、Fps() が更新される。
+  bool Tick(double now) {
     const double interval = now - previous_;
     previous_ = now;
     // 最初のフレームと、タブが隠れて描画が止まっていた期間は計測に含めない
@@ -25,15 +40,13 @@ class FrameTimer {
 
     ++frames_;
     total_ += interval;
-    max_ = std::max(max_, interval);
     if (total_ < kWindowMs) return false;
 
-    stats = {.fps = static_cast<f32>(frames_ * 1000.0 / total_),
-             .averageMs = static_cast<f32>(total_ / frames_),
-             .maxMs = static_cast<f32>(max_)};
+    fps_ = static_cast<f32>(frames_ * 1000.0 / total_);
     Restart();
     return true;
   }
+  f32 Fps() const { return fps_; }
 
  private:
   static constexpr double kWindowMs = 500;
@@ -41,12 +54,11 @@ class FrameTimer {
 
   double previous_ = -2 * kPausedMs;
   double total_ = 0;
-  double max_ = 0;
   u32 frames_ = 0;
+  f32 fps_ = 0;
 
   void Restart() {
     total_ = 0;
-    max_ = 0;
     frames_ = 0;
   }
 };

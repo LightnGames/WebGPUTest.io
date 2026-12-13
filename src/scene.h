@@ -32,6 +32,12 @@ static_assert(sizeof(Vertex) == 32 && sizeof(Instance) == 80 && sizeof(Material)
 struct MeshDraw {
   u32 firstIndex, indexCount;
   u32 firstInstance, instanceCount;
+  u32 vertexCount;  // 共有頂点を 1 つと数えたメッシュの頂点数
+};
+
+// 1 フレームに描く量
+struct SceneStats {
+  u32 vertices, triangles, instances;
 };
 
 struct Scene {
@@ -110,18 +116,31 @@ struct Scene {
     }
   }
 
+  SceneStats Stats() const {
+    SceneStats stats{};
+    for (const MeshDraw& d : draws) {
+      stats.vertices += d.vertexCount * d.instanceCount;
+      stats.triangles += d.indexCount / 3 * d.instanceCount;
+      stats.instances += d.instanceCount;
+    }
+    return stats;
+  }
+
  private:
   static constexpr u32 kGridSize = 15;
   std::vector<u32> cells_;
+  size_t firstVertex_ = 0;  // 作成中のメッシュの最初の頂点
 
   void BeginMesh() {
     draws.push_back({static_cast<u32>(indices.size()), 0,
-                     static_cast<u32>(instances.size()), 0});
+                     static_cast<u32>(instances.size()), 0, 0});
+    firstVertex_ = vertices.size();
   }
   void EndMesh() {
     MeshDraw& d = draws.back();
     d.indexCount = static_cast<u32>(indices.size()) - d.firstIndex;
     d.instanceCount = static_cast<u32>(instances.size()) - d.firstInstance;
+    d.vertexCount = static_cast<u32>(vertices.size() - firstVertex_);
     for (u32 i = 0; i < d.instanceCount; ++i)
       instances[d.firstInstance + i].firstIndex = d.firstIndex;
   }

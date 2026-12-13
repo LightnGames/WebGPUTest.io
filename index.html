@@ -19,10 +19,14 @@
     #panel p { margin: 8px 0; color: #bbb; font-size: 12px; min-height: 3em; }
     #stats {
       position: fixed; top: 12px; right: 12px; padding: 6px 10px; border-radius: 8px;
-      background: rgb(0 0 0 / 75%); text-align: right; font-size: 12px;
+      background: rgb(0 0 0 / 75%); font-size: 12px;
       font-variant-numeric: tabular-nums; pointer-events: none;
     }
-    #stats strong { display: block; font-size: 16px; }
+    #stats strong { display: block; text-align: right; font-size: 16px; }
+    #stats dl { display: grid; grid-template-columns: auto auto; gap: 0 12px; margin: 0; }
+    #stats dd { margin: 0; text-align: right; }
+    /* 横に並べると操作パネルと重なる幅では、右下に置く */
+    @media (max-width: 440px) { #stats { top: auto; bottom: 12px; } }
     #log { position: fixed; bottom: 0; left: 0; margin: 12px; color: #ff9a9a; white-space: pre-wrap; }
   </style>
 </head>
@@ -33,12 +37,17 @@
     <div id="views" role="radiogroup" aria-label="表示モード"></div>
     <p id="description"></p>
     <label><input type="checkbox" id="animate" checked> アニメーション</label>
-    <label><input type="checkbox" id="show-stats" checked autocomplete="off"> フレームレート</label>
+    <label><input type="checkbox" id="show-stats" checked autocomplete="off"> 統計情報</label>
   </details>
   <div id="stats">
     <strong id="fps">-- FPS</strong>
-    <div id="average-ms">平均 -- ms</div>
-    <div id="max-ms">最大 -- ms</div>
+    <dl>
+      <dt>CPU 時間</dt><dd id="cpu-time">--</dd>
+      <dt>GPU 時間</dt><dd id="gpu-time">--</dd>
+      <dt>頂点数</dt><dd id="vertices">--</dd>
+      <dt>ポリゴン数</dt><dd id="triangles">--</dd>
+      <dt>インスタンス数</dt><dd id="instances">--</dd>
+    </dl>
   </div>
   <pre id="log"></pre>
   <script>
@@ -77,11 +86,15 @@
     $("show-stats").addEventListener("change", (e) => $("stats").hidden = !e.target.checked);
 
     var Module = {
-      // C++ の FrameTimer が 0.5 秒ごとに呼ぶ
-      onFrameStats(fps, averageMs, maxMs) {
+      // C++ の Frame() が 0.5 秒ごとに呼ぶ。時間はその間の平均
+      onStats({ fps, cpuMs, gpuMs, vertices, triangles, instances }) {
         $("fps").textContent = `${fps.toFixed(0)} FPS`;
-        $("average-ms").textContent = `平均 ${averageMs.toFixed(1)} ms`;
-        $("max-ms").textContent = `最大 ${maxMs.toFixed(1)} ms`;
+        $("cpu-time").textContent = `${cpuMs.toFixed(2)} ms`;
+        $("gpu-time").textContent =
+          gpuMs < 0 ? "非対応" : Number.isNaN(gpuMs) ? "--" : `${gpuMs.toFixed(2)} ms`;
+        $("vertices").textContent = vertices.toLocaleString();
+        $("triangles").textContent = triangles.toLocaleString();
+        $("instances").textContent = instances.toLocaleString();
       },
       onRuntimeInitialized() {
         ready = true;
