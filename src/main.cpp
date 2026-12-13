@@ -14,6 +14,7 @@
 #include "gpu_device.h"
 #include "math.h"
 #include "scene.h"
+#include "types.h"
 
 static const unsigned char kCommonWgsl[] = {
 #embed "shaders/common.wgsl"
@@ -30,11 +31,11 @@ static constexpr wgpu::TextureFormat kDepthFormat = wgpu::TextureFormat::Depth32
 
 // shaders/common.wgsl の Frame
 struct FrameUniforms {
-  Mat4 viewProj;
-  Vec3 cameraPosition;
-  uint32_t debugView;
-  float resolution[2];
-  float padding[2];
+  float4x4 viewProj;
+  float3 cameraPosition;
+  u32 debugView;
+  f32 resolution[2];
+  f32 padding[2];
 };
 static_assert(sizeof(FrameUniforms) == 96);
 
@@ -50,24 +51,24 @@ static wgpu::RenderPipeline visibilityPipeline, resolvePipeline;
 static wgpu::BindGroup visibilityBindGroup;
 
 // 画面サイズに依存するもの
-static uint32_t width, height;
+static u32 width, height;
 static wgpu::TextureView visibilityView, depthView;
 static wgpu::BindGroup resolveBindGroup;
 
 // ---- ページ (index.html) から操作する状態 ----
 
-static uint32_t debugView = 0;
+static u32 debugView = 0;
 static bool animating = true;
-static float cameraYaw = 0.6f, cameraPitch = 0.42f, cameraDistance = 17.0f;
+static f32 cameraYaw = 0.6f, cameraPitch = 0.42f, cameraDistance = 17.0f;
 
 extern "C" {
-EMSCRIPTEN_KEEPALIVE void SetDebugView(int view) { debugView = view; }
+EMSCRIPTEN_KEEPALIVE void SetDebugView(i32 view) { debugView = view; }
 EMSCRIPTEN_KEEPALIVE void SetAnimating(bool enabled) { animating = enabled; }
-EMSCRIPTEN_KEEPALIVE void Orbit(float yaw, float pitch) {
+EMSCRIPTEN_KEEPALIVE void Orbit(f32 yaw, f32 pitch) {
   cameraYaw += yaw;
   cameraPitch = std::clamp(cameraPitch + pitch, 0.02f, 1.5f);
 }
-EMSCRIPTEN_KEEPALIVE void Zoom(float scale) {
+EMSCRIPTEN_KEEPALIVE void Zoom(f32 scale) {
   cameraDistance = std::clamp(cameraDistance * scale, 2.0f, 60.0f);
 }
 }
@@ -147,8 +148,8 @@ static void ResizeIfNeeded() {
   double cssWidth, cssHeight;
   emscripten_get_element_css_size("#canvas", &cssWidth, &cssHeight);
   const double ratio = emscripten_get_device_pixel_ratio();
-  const uint32_t w = std::clamp(static_cast<int>(cssWidth * ratio), 1, 8192);
-  const uint32_t h = std::clamp(static_cast<int>(cssHeight * ratio), 1, 8192);
+  const u32 w = std::clamp(static_cast<i32>(cssWidth * ratio), 1, 8192);
+  const u32 h = std::clamp(static_cast<i32>(cssHeight * ratio), 1, 8192);
   if (w == width && h == height) return;
   width = w;
   height = h;
@@ -178,26 +179,26 @@ static void ResizeIfNeeded() {
 
 static void UpdateBuffers() {
   static double previous = emscripten_get_now();
-  static float time = 0;
+  static f32 time = 0;
   const double now = emscripten_get_now();
   if (animating) {
-    time += static_cast<float>(std::min(now - previous, 100.0) * 0.001);
+    time += static_cast<f32>(std::min(now - previous, 100.0) * 0.001);
     scene.Animate(time);
     gpu.Get().GetQueue().WriteBuffer(instanceBuffer, 0, scene.instances.data(),
                                      scene.instances.size() * sizeof(Instance));
   }
   previous = now;
 
-  const Vec3 target{0, 0.8f, 0};
-  const Vec3 offset{std::cos(cameraPitch) * std::sin(cameraYaw), std::sin(cameraPitch),
-                    std::cos(cameraPitch) * std::cos(cameraYaw)};
-  const Vec3 eye = target + offset * cameraDistance;
-  const float aspect = static_cast<float>(width) / static_cast<float>(height);
+  const float3 target{0, 0.8f, 0};
+  const float3 offset{std::cos(cameraPitch) * std::sin(cameraYaw), std::sin(cameraPitch),
+                      std::cos(cameraPitch) * std::cos(cameraYaw)};
+  const float3 eye = target + offset * cameraDistance;
+  const f32 aspect = static_cast<f32>(width) / static_cast<f32>(height);
   const FrameUniforms uniforms{
       .viewProj = Perspective(0.9f, aspect, 0.1f) * LookAt(eye, target),
       .cameraPosition = eye,
       .debugView = debugView,
-      .resolution = {static_cast<float>(width), static_cast<float>(height)}};
+      .resolution = {static_cast<f32>(width), static_cast<f32>(height)}};
   gpu.Get().GetQueue().WriteBuffer(frameBuffer, 0, &uniforms, sizeof(uniforms));
 }
 
@@ -256,7 +257,7 @@ int main() {
          wgpu::StringView message) {
         if (status != wgpu::RequestAdapterStatus::Success) {
           fprintf(stderr, "RequestAdapter failed: %.*s\n",
-                  static_cast<int>(message.length), message.data);
+                  static_cast<i32>(message.length), message.data);
           return;
         }
         adapter = std::move(result);
@@ -265,7 +266,7 @@ int main() {
         deviceDesc.SetUncapturedErrorCallback(
             [](const wgpu::Device&, wgpu::ErrorType, wgpu::StringView message) {
               fprintf(stderr, "WebGPU error: %.*s\n",
-                      static_cast<int>(message.length), message.data);
+                      static_cast<i32>(message.length), message.data);
               emscripten_cancel_main_loop();  // 同じエラーを毎フレーム出さない
             });
         adapter.RequestDevice(
@@ -274,7 +275,7 @@ int main() {
                wgpu::StringView message) {
               if (status != wgpu::RequestDeviceStatus::Success) {
                 fprintf(stderr, "RequestDevice failed: %.*s\n",
-                        static_cast<int>(message.length), message.data);
+                        static_cast<i32>(message.length), message.data);
                 return;
               }
               gpu = GpuDevice(std::move(result));
