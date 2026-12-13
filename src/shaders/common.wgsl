@@ -1,4 +1,4 @@
-// 両パスで共有する定義。構造体は src/scene.h と src/main.cpp に対応する。
+// 両パスで共有する定義。構造体は src/mesh.h、src/scene.h、src/main.cpp に対応する。
 
 struct Frame {
   viewProj : mat4x4f,

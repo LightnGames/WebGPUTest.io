@@ -278,6 +278,8 @@ static void Frame() {
 }
 
 int main() {
+  if (!scene.Load()) return 1;
+
   instance = wgpu::CreateInstance();
 
   // adapter と device の取得は非同期なので、コールバックをつないで描画ループに至る
