@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "gpu_device.h"
 #include "math.h"
 #include "scene.h"
 
@@ -39,7 +40,7 @@ static_assert(sizeof(FrameUniforms) == 96);
 
 static wgpu::Instance instance;
 static wgpu::Adapter adapter;
-static wgpu::Device device;
+static GpuDevice gpu;
 static wgpu::Surface surface;
 static wgpu::TextureFormat surfaceFormat;
 
@@ -73,30 +74,15 @@ EMSCRIPTEN_KEEPALIVE void Zoom(float scale) {
 
 // ---- 初期化 ----
 
-static wgpu::Buffer CreateBuffer(wgpu::BufferUsage usage, const void* data, size_t size) {
-  wgpu::BufferDescriptor desc{.usage = usage | wgpu::BufferUsage::CopyDst, .size = size};
-  wgpu::Buffer buffer = device.CreateBuffer(&desc);
-  if (data) device.GetQueue().WriteBuffer(buffer, 0, data, size);
-  return buffer;
-}
-
-template <typename T>
-static wgpu::Buffer CreateStorageBuffer(const std::vector<T>& data) {
-  return CreateBuffer(wgpu::BufferUsage::Storage, data.data(), data.size() * sizeof(T));
-}
-
-static wgpu::ShaderModule CreateShader(const unsigned char* source) {
-  const std::string code = std::string(reinterpret_cast<const char*>(kCommonWgsl)) +
-                           reinterpret_cast<const char*>(source);
-  wgpu::ShaderSourceWGSL wgsl;
-  wgsl.code = std::string_view(code);
-  wgpu::ShaderModuleDescriptor desc{.nextInChain = &wgsl};
-  return device.CreateShaderModule(&desc);
+// 全シェーダーで共有する定義 (common.wgsl) を先頭に付ける
+static std::string WithCommon(const unsigned char* source) {
+  return std::string(reinterpret_cast<const char*>(kCommonWgsl)) +
+         reinterpret_cast<const char*>(source);
 }
 
 static void CreatePipelines() {
   {
-    wgpu::ShaderModule shader = CreateShader(kVisibilityWgsl);
+    wgpu::ShaderModule shader = gpu.CreateShader(WithCommon(kVisibilityWgsl));
     wgpu::ColorTargetState target{.format = kVisibilityFormat};
     wgpu::FragmentState fragment{.module = shader, .targetCount = 1, .targets = &target};
     wgpu::DepthStencilState depth{.format = kDepthFormat,
@@ -107,15 +93,15 @@ static void CreatePipelines() {
                                         .primitive = {.cullMode = wgpu::CullMode::Back},
                                         .depthStencil = &depth,
                                         .fragment = &fragment};
-    visibilityPipeline = device.CreateRenderPipeline(&desc);
+    visibilityPipeline = gpu.Get().CreateRenderPipeline(&desc);
   }
   {
-    wgpu::ShaderModule shader = CreateShader(kResolveWgsl);
+    wgpu::ShaderModule shader = gpu.CreateShader(WithCommon(kResolveWgsl));
     wgpu::ColorTargetState target{.format = surfaceFormat};
     wgpu::FragmentState fragment{.module = shader, .targetCount = 1, .targets = &target};
     wgpu::RenderPipelineDescriptor desc{
         .label = "resolve", .vertex = {.module = shader}, .fragment = &fragment};
-    resolvePipeline = device.CreateRenderPipeline(&desc);
+    resolvePipeline = gpu.Get().CreateRenderPipeline(&desc);
   }
 }
 
@@ -128,11 +114,11 @@ static void Initialize() {
   surface.GetCapabilities(adapter, &capabilities);
   surfaceFormat = capabilities.formats[0];
 
-  frameBuffer = CreateBuffer(wgpu::BufferUsage::Uniform, nullptr, sizeof(FrameUniforms));
-  vertexBuffer = CreateStorageBuffer(scene.vertices);
-  indexBuffer = CreateStorageBuffer(scene.indices);
-  instanceBuffer = CreateStorageBuffer(scene.instances);
-  materialBuffer = CreateStorageBuffer(scene.materials);
+  frameBuffer = gpu.CreateBuffer(wgpu::BufferUsage::Uniform, nullptr, sizeof(FrameUniforms));
+  vertexBuffer = gpu.CreateStorageBuffer(scene.vertices);
+  indexBuffer = gpu.CreateStorageBuffer(scene.indices);
+  instanceBuffer = gpu.CreateStorageBuffer(scene.instances);
+  materialBuffer = gpu.CreateStorageBuffer(scene.materials);
 
   CreatePipelines();
 
@@ -145,7 +131,7 @@ static void Initialize() {
   wgpu::BindGroupDescriptor desc{.layout = visibilityPipeline.GetBindGroupLayout(0),
                                  .entryCount = std::size(entries),
                                  .entries = entries};
-  visibilityBindGroup = device.CreateBindGroup(&desc);
+  visibilityBindGroup = gpu.Get().CreateBindGroup(&desc);
 }
 
 // ---- 毎フレームの処理 ----
@@ -153,7 +139,7 @@ static void Initialize() {
 static wgpu::TextureView CreateTarget(wgpu::TextureFormat format, wgpu::TextureUsage usage) {
   wgpu::TextureDescriptor desc{
       .usage = usage, .size = {.width = width, .height = height}, .format = format};
-  return device.CreateTexture(&desc).CreateView();
+  return gpu.Get().CreateTexture(&desc).CreateView();
 }
 
 // canvas の表示サイズが変わっていたら、描画先を作り直す
@@ -169,7 +155,7 @@ static void ResizeIfNeeded() {
 
   emscripten_set_canvas_element_size("#canvas", width, height);
   wgpu::SurfaceConfiguration config{
-      .device = device, .format = surfaceFormat, .width = width, .height = height};
+      .device = gpu.Get(), .format = surfaceFormat, .width = width, .height = height};
   surface.Configure(&config);
 
   visibilityView = CreateTarget(kVisibilityFormat, wgpu::TextureUsage::RenderAttachment |
@@ -187,7 +173,7 @@ static void ResizeIfNeeded() {
   wgpu::BindGroupDescriptor desc{.layout = resolvePipeline.GetBindGroupLayout(0),
                                  .entryCount = std::size(entries),
                                  .entries = entries};
-  resolveBindGroup = device.CreateBindGroup(&desc);
+  resolveBindGroup = gpu.Get().CreateBindGroup(&desc);
 }
 
 static void UpdateBuffers() {
@@ -197,8 +183,8 @@ static void UpdateBuffers() {
   if (animating) {
     time += static_cast<float>(std::min(now - previous, 100.0) * 0.001);
     scene.Animate(time);
-    device.GetQueue().WriteBuffer(instanceBuffer, 0, scene.instances.data(),
-                                  scene.instances.size() * sizeof(Instance));
+    gpu.Get().GetQueue().WriteBuffer(instanceBuffer, 0, scene.instances.data(),
+                                     scene.instances.size() * sizeof(Instance));
   }
   previous = now;
 
@@ -212,7 +198,7 @@ static void UpdateBuffers() {
       .cameraPosition = eye,
       .debugView = debugView,
       .resolution = {static_cast<float>(width), static_cast<float>(height)}};
-  device.GetQueue().WriteBuffer(frameBuffer, 0, &uniforms, sizeof(uniforms));
+  gpu.Get().GetQueue().WriteBuffer(frameBuffer, 0, &uniforms, sizeof(uniforms));
 }
 
 static void Frame() {
@@ -223,7 +209,7 @@ static void Frame() {
   surface.GetCurrentTexture(&surfaceTexture);
   if (!surfaceTexture.texture) return;
 
-  wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
+  wgpu::CommandEncoder encoder = gpu.Get().CreateCommandEncoder();
   {
     wgpu::RenderPassColorAttachment color{.view = visibilityView,
                                           .loadOp = wgpu::LoadOp::Clear,
@@ -257,7 +243,7 @@ static void Frame() {
     pass.End();
   }
   wgpu::CommandBuffer commands = encoder.Finish();
-  device.GetQueue().Submit(1, &commands);
+  gpu.Get().GetQueue().Submit(1, &commands);
 }
 
 int main() {
@@ -291,7 +277,7 @@ int main() {
                         static_cast<int>(message.length), message.data);
                 return;
               }
-              device = std::move(result);
+              gpu = GpuDevice(std::move(result));
               Initialize();
               emscripten_set_main_loop(Frame, 0, false);
             });
