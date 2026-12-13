@@ -73,7 +73,8 @@ fn shade(baseColor : vec3f, roughness : f32, metallic : f32, n : vec3f, v : vec3
   let diffuseColor = baseColor * (1 - metallic);
 
   // 太陽光 (GGX)
-  let a = roughness * roughness;
+  // roughness が 0 だと影側で 0 * 無限大 (NaN) になるので、下限を設ける
+  let a = max(roughness * roughness, 0.002);
   let d = nh * nh * (a * a - 1) + 1;
   let distribution = a * a / (PI * d * d);
   let k = a * 0.5;

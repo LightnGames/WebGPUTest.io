@@ -1,0 +1,5 @@
+# 床
+color: [0.55, 0.55, 0.58]  # リニア RGB
+roughness: 0.8
+metallic: 0.0
+checker: 1  # UV 1 あたりの市松模様の数 (0 なら模様なし)

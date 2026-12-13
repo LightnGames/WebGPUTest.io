@@ -1,0 +1,5 @@
+# 青
+color: [0.04, 0.20, 0.75]  # リニア RGB
+roughness: 0.3
+metallic: 0.0
+checker: 0  # UV 1 あたりの市松模様の数 (0 なら模様なし)

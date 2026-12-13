@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "file.h"
 #include "math.h"
 #include "mesh.h"
 #include "types.h"
@@ -23,10 +24,7 @@ class ObjLoader {
   // 失敗したら理由を stderr に出して false を返す
   static bool Load(const char* path, Mesh& mesh) {
     std::string text;
-    if (!ReadFile(path, text)) {
-      fprintf(stderr, "%s: ファイルを読み込めません\n", path);
-      return false;
-    }
+    if (!ReadFile(path, text)) return false;
 
     ObjLoader loader;
     i32 lineNumber = 0;
@@ -57,17 +55,6 @@ class ObjLoader {
   std::vector<float3> normals_;
   std::map<Corner, u32> vertexIndices_;  // 同じ組み合わせの頂点を共有する
   Mesh mesh_;
-
-  static bool ReadFile(const char* path, std::string& text) {
-    std::FILE* file = std::fopen(path, "rb");
-    if (!file) return false;
-    char buffer[4096];
-    while (const size_t size = std::fread(buffer, 1, sizeof(buffer), file))
-      text.append(buffer, size);
-    const bool ok = !std::ferror(file);
-    std::fclose(file);
-    return ok;
-  }
 
   bool ParseLine(const char* line) {
     line += std::strspn(line, " \t");

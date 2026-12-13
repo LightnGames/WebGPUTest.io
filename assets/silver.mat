@@ -1,0 +1,5 @@
+# 銀
+color: [0.95, 0.93, 0.88]  # リニア RGB
+roughness: 0.2
+metallic: 1.0
+checker: 0  # UV 1 あたりの市松模様の数 (0 なら模様なし)

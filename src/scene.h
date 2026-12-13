@@ -1,28 +1,27 @@
-// デモ用のシーン: 床と、格子状に並んで回転する球・トーラス・立方体
+// 描画するシーン。シーンファイルに書かれたモデルとマテリアルを読み込んで組み立てる
 #pragma once
+#include <algorithm>
+#include <cstdio>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "material.h"
+#include "material_loader.h"
 #include "math.h"
 #include "mesh.h"
 #include "obj_loader.h"
+#include "scene_loader.h"
 #include "types.h"
 
-// 以下 2 つの構造体は shaders/common.wgsl とメモリ配置を合わせること
+// shaders/common.wgsl の Instance とメモリ配置を合わせること
 struct Instance {
   float4x4 model;
   u32 firstIndex;
   u32 material;
   u32 padding[2];
 };
-struct Material {
-  float3 color;
-  f32 roughness;
-  f32 metallic;
-  f32 checker;  // UV 1 あたりの市松模様の数。0 なら模様なし
-  f32 padding[2];
-};
-static_assert(sizeof(Instance) == 80 && sizeof(Material) == 32);
+static_assert(sizeof(Instance) == 80);
 
 // 同じメッシュのインスタンスは連続しているので、メッシュごとに 1 回の Draw で描ける
 struct MeshDraw {
@@ -43,47 +42,42 @@ struct Scene {
   std::vector<Material> materials;
   std::vector<MeshDraw> draws;
 
-  // モデルを読み込んでシーンを組み立てる。読み込めなければ false
-  bool Load() {
-    materials = {
-        {{0.55f, 0.55f, 0.58f}, 0.8f, 0.0f, 1.0f},  // 床
-        {{0.80f, 0.06f, 0.04f}, 0.4f, 0.0f, 4.0f},
-        {{0.04f, 0.20f, 0.75f}, 0.3f, 0.0f, 0.0f},
-        {{1.00f, 0.71f, 0.29f}, 0.25f, 1.0f, 0.0f},  // 金
-        {{0.08f, 0.50f, 0.14f}, 0.6f, 0.0f, 8.0f},
-        {{0.95f, 0.93f, 0.88f}, 0.2f, 1.0f, 0.0f},  // 銀
-    };
+  // 失敗したら理由を stderr に出して false を返す
+  bool Load(const char* path) {
+    std::vector<SceneObject> objects;
+    if (!SceneLoader::Load(path, objects)) return false;
+    if (objects.empty() || objects.size() > kMaxInstances) {
+      fprintf(stderr, "%s: 物体の数は 1 から %u 個までです\n", path, kMaxInstances);
+      return false;
+    }
 
-    AddMesh(GroundMesh(), {{.model = RotateTranslate(0, 0, {0, 0, 0}), .material = 0}});
-
-    const char* const models[] = {"assets/sphere.obj", "assets/torus.obj", "assets/cube.obj"};
-    for (u32 shape = 0; shape < std::size(models); ++shape) {
-      Mesh mesh;
-      if (!ObjLoader::Load(models[shape], mesh)) return false;
-
-      std::vector<Instance> meshInstances;
-      for (u32 cell = 0; cell < kGridSize * kGridSize; ++cell) {
-        if ((cell % kGridSize + cell / kGridSize * 2) % std::size(models) != shape) continue;
-        cells_.push_back(cell);
-        const u32 hash = cell * 2654435761u >> 16;
-        meshInstances.push_back(
-            {.material = 1 + hash % static_cast<u32>(materials.size() - 1)});
+    // 同じモデルの物体が連続するように、モデルごとにまとめて追加する
+    std::vector<std::string> models, materialNames;
+    for (const SceneObject& object : objects) AddUnique(models, object.model);
+    for (const std::string& model : models) {
+      if (!AddMesh(model)) return false;
+      MeshDraw& draw = draws.back();
+      for (const SceneObject& object : objects) {
+        if (object.model != model) continue;
+        const u32 material = AddUnique(materialNames, object.material);
+        if (material == materials.size() && !AddMaterial(object.material)) return false;
+        instances.push_back({.firstIndex = draw.firstIndex, .material = material});
+        placements_.push_back({object.position, object.rotate});
+        ++draw.instanceCount;
       }
-      AddMesh(mesh, std::move(meshInstances));
     }
     Animate(0);
     return true;
   }
 
   void Animate(f32 time) {
-    for (size_t i = 0; i < cells_.size(); ++i) {
-      const f32 x = static_cast<f32>(cells_[i] % kGridSize);
-      const f32 z = static_cast<f32>(cells_[i] / kGridSize);
-      const f32 center = (kGridSize - 1) * 0.5f;
-      const f32 phase = x * 0.7f + z * 1.3f;
-      instances[i + 1].model =  // 0 番は動かない床
-          RotateTranslate(time * 0.6f + phase, time * 0.4f + phase,
-                          {(x - center) * 2.4f, 1.1f, (z - center) * 2.4f});
+    for (size_t i = 0; i < instances.size(); ++i) {
+      const auto& [position, rotate] = placements_[i];
+      // 場所ごとに向きをずらし、全体が同じ動きに見えないようにする
+      const f32 phase = position.x * 0.291667f + position.z * 0.541667f + 14.0f;
+      instances[i].model = rotate ? RotateTranslate(time * 0.6f + phase,
+                                                    time * 0.4f + phase, position)
+                                  : RotateTranslate(0, 0, position);
     }
   }
 
@@ -98,34 +92,48 @@ struct Scene {
   }
 
  private:
-  static constexpr u32 kGridSize = 15;
-  std::vector<u32> cells_;
+  // Visibility Buffer の ID に入る数 (shaders/common.wgsl の TRIANGLE_BITS を参照)
+  static constexpr u32 kMaxTriangles = 1u << 18;
+  static constexpr u32 kMaxInstances = (1u << 14) - 1;
 
-  static Mesh GroundMesh() {
-    constexpr f32 kSize = 100.0f;
-    constexpr float3 kUp{0, 1, 0};
-    return {.vertices = {{{-kSize, 0, -kSize}, 0, kUp, 0},
-                         {{kSize, 0, -kSize}, kSize, kUp, 0},
-                         {{kSize, 0, kSize}, kSize, kUp, kSize},
-                         {{-kSize, 0, kSize}, 0, kUp, kSize}},
-            .indices = {0, 2, 1, 0, 3, 2}};
+  struct Placement {
+    float3 position;
+    bool rotate;
+  };
+  std::vector<Placement> placements_;  // instances と同じ順番
+
+  // names にある name の番号を返す。なければ末尾に追加する
+  static u32 AddUnique(std::vector<std::string>& names, const std::string& name) {
+    const size_t index = std::find(names.begin(), names.end(), name) - names.begin();
+    if (index == names.size()) names.push_back(name);
+    return static_cast<u32>(index);
+  }
+
+  bool AddMaterial(const std::string& name) {
+    Material material;
+    if (!MaterialLoader::Load(("assets/" + name + ".mat").c_str(), material)) return false;
+    materials.push_back(material);
+    return true;
   }
 
   // 全メッシュの頂点と番号を 1 つのバッファにまとめる
-  void AddMesh(const Mesh& mesh, std::vector<Instance> meshInstances) {
+  bool AddMesh(const std::string& name) {
+    const std::string path = "assets/" + name;
+    Mesh mesh;
+    if (!ObjLoader::Load(path.c_str(), mesh)) return false;
+    if (mesh.indices.size() / 3 > kMaxTriangles) {
+      fprintf(stderr, "%s: 三角形は %u 個までです\n", path.c_str(), kMaxTriangles);
+      return false;
+    }
+
     const u32 firstVertex = static_cast<u32>(vertices.size());
-    const u32 firstIndex = static_cast<u32>(indices.size());
-    draws.push_back({.firstIndex = firstIndex,
+    draws.push_back({.firstIndex = static_cast<u32>(indices.size()),
                      .indexCount = static_cast<u32>(mesh.indices.size()),
                      .firstInstance = static_cast<u32>(instances.size()),
-                     .instanceCount = static_cast<u32>(meshInstances.size()),
+                     .instanceCount = 0,
                      .vertexCount = static_cast<u32>(mesh.vertices.size())});
-
     vertices.insert(vertices.end(), mesh.vertices.begin(), mesh.vertices.end());
     for (const u32 index : mesh.indices) indices.push_back(firstVertex + index);
-    for (Instance& instance : meshInstances) {
-      instance.firstIndex = firstIndex;
-      instances.push_back(instance);
-    }
+    return true;
   }
 };

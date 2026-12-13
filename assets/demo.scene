@@ -1,0 +1,685 @@
+# 配置する物体の一覧
+#   model:    3D モデルのファイル名 (assets/ からの相対パス)
+#   material: マテリアル名 (assets/<名前>.mat)
+#   position: 座標 [x, y, z]。y が上
+#   rotate:   false なら回転させない (省略すると true)
+
+- model: floor.obj
+  material: floor
+  position: [0.0, 0.0, 0.0]
+  rotate: false
+- model: sphere.obj
+  material: red
+  position: [-16.8, 1.1, -16.8]
+- model: torus.obj
+  material: green
+  position: [-14.4, 1.1, -16.8]
+- model: cube.obj
+  material: red
+  position: [-12.0, 1.1, -16.8]
+- model: sphere.obj
+  material: silver
+  position: [-9.6, 1.1, -16.8]
+- model: torus.obj
+  material: blue
+  position: [-7.2, 1.1, -16.8]
+- model: cube.obj
+  material: silver
+  position: [-4.8, 1.1, -16.8]
+- model: sphere.obj
+  material: gold
+  position: [-2.4, 1.1, -16.8]
+- model: torus.obj
+  material: red
+  position: [0.0, 1.1, -16.8]
+- model: cube.obj
+  material: green
+  position: [2.4, 1.1, -16.8]
+- model: sphere.obj
+  material: blue
+  position: [4.8, 1.1, -16.8]
+- model: torus.obj
+  material: green
+  position: [7.2, 1.1, -16.8]
+- model: cube.obj
+  material: gold
+  position: [9.6, 1.1, -16.8]
+- model: sphere.obj
+  material: silver
+  position: [12.0, 1.1, -16.8]
+- model: torus.obj
+  material: gold
+  position: [14.4, 1.1, -16.8]
+- model: cube.obj
+  material: red
+  position: [16.8, 1.1, -16.8]
+- model: cube.obj
+  material: green
+  position: [-16.8, 1.1, -14.4]
+- model: sphere.obj
+  material: blue
+  position: [-14.4, 1.1, -14.4]
+- model: torus.obj
+  material: silver
+  position: [-12.0, 1.1, -14.4]
+- model: cube.obj
+  material: blue
+  position: [-9.6, 1.1, -14.4]
+- model: sphere.obj
+  material: red
+  position: [-7.2, 1.1, -14.4]
+- model: torus.obj
+  material: gold
+  position: [-4.8, 1.1, -14.4]
+- model: cube.obj
+  material: red
+  position: [-2.4, 1.1, -14.4]
+- model: sphere.obj
+  material: green
+  position: [0.0, 1.1, -14.4]
+- model: torus.obj
+  material: red
+  position: [2.4, 1.1, -14.4]
+- model: cube.obj
+  material: silver
+  position: [4.8, 1.1, -14.4]
+- model: sphere.obj
+  material: blue
+  position: [7.2, 1.1, -14.4]
+- model: torus.obj
+  material: silver
+  position: [9.6, 1.1, -14.4]
+- model: cube.obj
+  material: gold
+  position: [12.0, 1.1, -14.4]
+- model: sphere.obj
+  material: red
+  position: [14.4, 1.1, -14.4]
+- model: torus.obj
+  material: green
+  position: [16.8, 1.1, -14.4]
+- model: torus.obj
+  material: blue
+  position: [-16.8, 1.1, -12.0]
+- model: cube.obj
+  material: green
+  position: [-14.4, 1.1, -12.0]
+- model: sphere.obj
+  material: gold
+  position: [-12.0, 1.1, -12.0]
+- model: torus.obj
+  material: silver
+  position: [-9.6, 1.1, -12.0]
+- model: cube.obj
+  material: gold
+  position: [-7.2, 1.1, -12.0]
+- model: sphere.obj
+  material: red
+  position: [-4.8, 1.1, -12.0]
+- model: torus.obj
+  material: green
+  position: [-2.4, 1.1, -12.0]
+- model: cube.obj
+  material: blue
+  position: [0.0, 1.1, -12.0]
+- model: sphere.obj
+  material: silver
+  position: [2.4, 1.1, -12.0]
+- model: torus.obj
+  material: blue
+  position: [4.8, 1.1, -12.0]
+- model: cube.obj
+  material: red
+  position: [7.2, 1.1, -12.0]
+- model: sphere.obj
+  material: gold
+  position: [9.6, 1.1, -12.0]
+- model: torus.obj
+  material: red
+  position: [12.0, 1.1, -12.0]
+- model: cube.obj
+  material: green
+  position: [14.4, 1.1, -12.0]
+- model: sphere.obj
+  material: red
+  position: [16.8, 1.1, -12.0]
+- model: sphere.obj
+  material: silver
+  position: [-16.8, 1.1, -9.6]
+- model: torus.obj
+  material: blue
+  position: [-14.4, 1.1, -9.6]
+- model: cube.obj
+  material: silver
+  position: [-12.0, 1.1, -9.6]
+- model: sphere.obj
+  material: gold
+  position: [-9.6, 1.1, -9.6]
+- model: torus.obj
+  material: red
+  position: [-7.2, 1.1, -9.6]
+- model: cube.obj
+  material: green
+  position: [-4.8, 1.1, -9.6]
+- model: sphere.obj
+  material: blue
+  position: [-2.4, 1.1, -9.6]
+- model: torus.obj
+  material: green
+  position: [0.0, 1.1, -9.6]
+- model: cube.obj
+  material: gold
+  position: [2.4, 1.1, -9.6]
+- model: sphere.obj
+  material: silver
+  position: [4.8, 1.1, -9.6]
+- model: torus.obj
+  material: green
+  position: [7.2, 1.1, -9.6]
+- model: cube.obj
+  material: red
+  position: [9.6, 1.1, -9.6]
+- model: sphere.obj
+  material: green
+  position: [12.0, 1.1, -9.6]
+- model: torus.obj
+  material: blue
+  position: [14.4, 1.1, -9.6]
+- model: cube.obj
+  material: silver
+  position: [16.8, 1.1, -9.6]
+- model: cube.obj
+  material: blue
+  position: [-16.8, 1.1, -7.2]
+- model: sphere.obj
+  material: silver
+  position: [-14.4, 1.1, -7.2]
+- model: torus.obj
+  material: gold
+  position: [-12.0, 1.1, -7.2]
+- model: cube.obj
+  material: red
+  position: [-9.6, 1.1, -7.2]
+- model: sphere.obj
+  material: green
+  position: [-7.2, 1.1, -7.2]
+- model: torus.obj
+  material: red
+  position: [-4.8, 1.1, -7.2]
+- model: cube.obj
+  material: silver
+  position: [-2.4, 1.1, -7.2]
+- model: sphere.obj
+  material: blue
+  position: [0.0, 1.1, -7.2]
+- model: torus.obj
+  material: silver
+  position: [2.4, 1.1, -7.2]
+- model: cube.obj
+  material: gold
+  position: [4.8, 1.1, -7.2]
+- model: sphere.obj
+  material: red
+  position: [7.2, 1.1, -7.2]
+- model: torus.obj
+  material: green
+  position: [9.6, 1.1, -7.2]
+- model: cube.obj
+  material: blue
+  position: [12.0, 1.1, -7.2]
+- model: sphere.obj
+  material: green
+  position: [14.4, 1.1, -7.2]
+- model: torus.obj
+  material: gold
+  position: [16.8, 1.1, -7.2]
+- model: torus.obj
+  material: silver
+  position: [-16.8, 1.1, -4.8]
+- model: cube.obj
+  material: green
+  position: [-14.4, 1.1, -4.8]
+- model: sphere.obj
+  material: red
+  position: [-12.0, 1.1, -4.8]
+- model: torus.obj
+  material: green
+  position: [-9.6, 1.1, -4.8]
+- model: cube.obj
+  material: blue
+  position: [-7.2, 1.1, -4.8]
+- model: sphere.obj
+  material: silver
+  position: [-4.8, 1.1, -4.8]
+- model: torus.obj
+  material: blue
+  position: [-2.4, 1.1, -4.8]
+- model: cube.obj
+  material: silver
+  position: [0.0, 1.1, -4.8]
+- model: sphere.obj
+  material: gold
+  position: [2.4, 1.1, -4.8]
+- model: torus.obj
+  material: red
+  position: [4.8, 1.1, -4.8]
+- model: cube.obj
+  material: green
+  position: [7.2, 1.1, -4.8]
+- model: sphere.obj
+  material: red
+  position: [9.6, 1.1, -4.8]
+- model: torus.obj
+  material: silver
+  position: [12.0, 1.1, -4.8]
+- model: cube.obj
+  material: blue
+  position: [14.4, 1.1, -4.8]
+- model: sphere.obj
+  material: silver
+  position: [16.8, 1.1, -4.8]
+- model: sphere.obj
+  material: gold
+  position: [-16.8, 1.1, -2.4]
+- model: torus.obj
+  material: red
+  position: [-14.4, 1.1, -2.4]
+- model: cube.obj
+  material: green
+  position: [-12.0, 1.1, -2.4]
+- model: sphere.obj
+  material: blue
+  position: [-9.6, 1.1, -2.4]
+- model: torus.obj
+  material: green
+  position: [-7.2, 1.1, -2.4]
+- model: cube.obj
+  material: gold
+  position: [-4.8, 1.1, -2.4]
+- model: sphere.obj
+  material: silver
+  position: [-2.4, 1.1, -2.4]
+- model: torus.obj
+  material: green
+  position: [0.0, 1.1, -2.4]
+- model: cube.obj
+  material: red
+  position: [2.4, 1.1, -2.4]
+- model: sphere.obj
+  material: green
+  position: [4.8, 1.1, -2.4]
+- model: torus.obj
+  material: blue
+  position: [7.2, 1.1, -2.4]
+- model: cube.obj
+  material: silver
+  position: [9.6, 1.1, -2.4]
+- model: sphere.obj
+  material: blue
+  position: [12.0, 1.1, -2.4]
+- model: torus.obj
+  material: silver
+  position: [14.4, 1.1, -2.4]
+- model: cube.obj
+  material: gold
+  position: [16.8, 1.1, -2.4]
+- model: cube.obj
+  material: red
+  position: [-16.8, 1.1, 0.0]
+- model: sphere.obj
+  material: green
+  position: [-14.4, 1.1, 0.0]
+- model: torus.obj
+  material: red
+  position: [-12.0, 1.1, 0.0]
+- model: cube.obj
+  material: silver
+  position: [-9.6, 1.1, 0.0]
+- model: sphere.obj
+  material: blue
+  position: [-7.2, 1.1, 0.0]
+- model: torus.obj
+  material: red
+  position: [-4.8, 1.1, 0.0]
+- model: cube.obj
+  material: gold
+  position: [-2.4, 1.1, 0.0]
+- model: sphere.obj
+  material: red
+  position: [0.0, 1.1, 0.0]
+- model: torus.obj
+  material: green
+  position: [2.4, 1.1, 0.0]
+- model: cube.obj
+  material: blue
+  position: [4.8, 1.1, 0.0]
+- model: sphere.obj
+  material: green
+  position: [7.2, 1.1, 0.0]
+- model: torus.obj
+  material: gold
+  position: [9.6, 1.1, 0.0]
+- model: cube.obj
+  material: silver
+  position: [12.0, 1.1, 0.0]
+- model: sphere.obj
+  material: green
+  position: [14.4, 1.1, 0.0]
+- model: torus.obj
+  material: red
+  position: [16.8, 1.1, 0.0]
+- model: torus.obj
+  material: green
+  position: [-16.8, 1.1, 2.4]
+- model: cube.obj
+  material: blue
+  position: [-14.4, 1.1, 2.4]
+- model: sphere.obj
+  material: green
+  position: [-12.0, 1.1, 2.4]
+- model: torus.obj
+  material: blue
+  position: [-9.6, 1.1, 2.4]
+- model: cube.obj
+  material: silver
+  position: [-7.2, 1.1, 2.4]
+- model: sphere.obj
+  material: gold
+  position: [-4.8, 1.1, 2.4]
+- model: torus.obj
+  material: red
+  position: [-2.4, 1.1, 2.4]
+- model: cube.obj
+  material: green
+  position: [0.0, 1.1, 2.4]
+- model: sphere.obj
+  material: red
+  position: [2.4, 1.1, 2.4]
+- model: torus.obj
+  material: silver
+  position: [4.8, 1.1, 2.4]
+- model: cube.obj
+  material: blue
+  position: [7.2, 1.1, 2.4]
+- model: sphere.obj
+  material: red
+  position: [9.6, 1.1, 2.4]
+- model: torus.obj
+  material: gold
+  position: [12.0, 1.1, 2.4]
+- model: cube.obj
+  material: red
+  position: [14.4, 1.1, 2.4]
+- model: sphere.obj
+  material: green
+  position: [16.8, 1.1, 2.4]
+- model: sphere.obj
+  material: blue
+  position: [-16.8, 1.1, 4.8]
+- model: torus.obj
+  material: green
+  position: [-14.4, 1.1, 4.8]
+- model: cube.obj
+  material: gold
+  position: [-12.0, 1.1, 4.8]
+- model: sphere.obj
+  material: silver
+  position: [-9.6, 1.1, 4.8]
+- model: torus.obj
+  material: green
+  position: [-7.2, 1.1, 4.8]
+- model: cube.obj
+  material: red
+  position: [-4.8, 1.1, 4.8]
+- model: sphere.obj
+  material: green
+  position: [-2.4, 1.1, 4.8]
+- model: torus.obj
+  material: blue
+  position: [0.0, 1.1, 4.8]
+- model: cube.obj
+  material: green
+  position: [2.4, 1.1, 4.8]
+- model: sphere.obj
+  material: gold
+  position: [4.8, 1.1, 4.8]
+- model: torus.obj
+  material: silver
+  position: [7.2, 1.1, 4.8]
+- model: cube.obj
+  material: gold
+  position: [9.6, 1.1, 4.8]
+- model: sphere.obj
+  material: red
+  position: [12.0, 1.1, 4.8]
+- model: torus.obj
+  material: green
+  position: [14.4, 1.1, 4.8]
+- model: cube.obj
+  material: red
+  position: [16.8, 1.1, 4.8]
+- model: cube.obj
+  material: silver
+  position: [-16.8, 1.1, 7.2]
+- model: sphere.obj
+  material: blue
+  position: [-14.4, 1.1, 7.2]
+- model: torus.obj
+  material: red
+  position: [-12.0, 1.1, 7.2]
+- model: cube.obj
+  material: gold
+  position: [-9.6, 1.1, 7.2]
+- model: sphere.obj
+  material: red
+  position: [-7.2, 1.1, 7.2]
+- model: torus.obj
+  material: green
+  position: [-4.8, 1.1, 7.2]
+- model: cube.obj
+  material: blue
+  position: [-2.4, 1.1, 7.2]
+- model: sphere.obj
+  material: green
+  position: [0.0, 1.1, 7.2]
+- model: torus.obj
+  material: gold
+  position: [2.4, 1.1, 7.2]
+- model: cube.obj
+  material: silver
+  position: [4.8, 1.1, 7.2]
+- model: sphere.obj
+  material: green
+  position: [7.2, 1.1, 7.2]
+- model: torus.obj
+  material: red
+  position: [9.6, 1.1, 7.2]
+- model: cube.obj
+  material: green
+  position: [12.0, 1.1, 7.2]
+- model: sphere.obj
+  material: blue
+  position: [14.4, 1.1, 7.2]
+- model: torus.obj
+  material: green
+  position: [16.8, 1.1, 7.2]
+- model: torus.obj
+  material: gold
+  position: [-16.8, 1.1, 9.6]
+- model: cube.obj
+  material: silver
+  position: [-14.4, 1.1, 9.6]
+- model: sphere.obj
+  material: gold
+  position: [-12.0, 1.1, 9.6]
+- model: torus.obj
+  material: red
+  position: [-9.6, 1.1, 9.6]
+- model: cube.obj
+  material: green
+  position: [-7.2, 1.1, 9.6]
+- model: sphere.obj
+  material: red
+  position: [-4.8, 1.1, 9.6]
+- model: torus.obj
+  material: silver
+  position: [-2.4, 1.1, 9.6]
+- model: cube.obj
+  material: blue
+  position: [0.0, 1.1, 9.6]
+- model: sphere.obj
+  material: red
+  position: [2.4, 1.1, 9.6]
+- model: torus.obj
+  material: gold
+  position: [4.8, 1.1, 9.6]
+- model: cube.obj
+  material: red
+  position: [7.2, 1.1, 9.6]
+- model: sphere.obj
+  material: green
+  position: [9.6, 1.1, 9.6]
+- model: torus.obj
+  material: blue
+  position: [12.0, 1.1, 9.6]
+- model: cube.obj
+  material: green
+  position: [14.4, 1.1, 9.6]
+- model: sphere.obj
+  material: gold
+  position: [16.8, 1.1, 9.6]
+- model: sphere.obj
+  material: silver
+  position: [-16.8, 1.1, 12.0]
+- model: torus.obj
+  material: green
+  position: [-14.4, 1.1, 12.0]
+- model: cube.obj
+  material: red
+  position: [-12.0, 1.1, 12.0]
+- model: sphere.obj
+  material: gold
+  position: [-9.6, 1.1, 12.0]
+- model: torus.obj
+  material: blue
+  position: [-7.2, 1.1, 12.0]
+- model: cube.obj
+  material: green
+  position: [-4.8, 1.1, 12.0]
+- model: sphere.obj
+  material: gold
+  position: [-2.4, 1.1, 12.0]
+- model: torus.obj
+  material: silver
+  position: [0.0, 1.1, 12.0]
+- model: cube.obj
+  material: gold
+  position: [2.4, 1.1, 12.0]
+- model: sphere.obj
+  material: red
+  position: [4.8, 1.1, 12.0]
+- model: torus.obj
+  material: green
+  position: [7.2, 1.1, 12.0]
+- model: cube.obj
+  material: red
+  position: [9.6, 1.1, 12.0]
+- model: sphere.obj
+  material: silver
+  position: [12.0, 1.1, 12.0]
+- model: torus.obj
+  material: blue
+  position: [14.4, 1.1, 12.0]
+- model: cube.obj
+  material: red
+  position: [16.8, 1.1, 12.0]
+- model: cube.obj
+  material: gold
+  position: [-16.8, 1.1, 14.4]
+- model: sphere.obj
+  material: red
+  position: [-14.4, 1.1, 14.4]
+- model: torus.obj
+  material: green
+  position: [-12.0, 1.1, 14.4]
+- model: cube.obj
+  material: blue
+  position: [-9.6, 1.1, 14.4]
+- model: sphere.obj
+  material: silver
+  position: [-7.2, 1.1, 14.4]
+- model: torus.obj
+  material: gold
+  position: [-4.8, 1.1, 14.4]
+- model: cube.obj
+  material: silver
+  position: [-2.4, 1.1, 14.4]
+- model: sphere.obj
+  material: green
+  position: [0.0, 1.1, 14.4]
+- model: torus.obj
+  material: red
+  position: [2.4, 1.1, 14.4]
+- model: cube.obj
+  material: gold
+  position: [4.8, 1.1, 14.4]
+- model: sphere.obj
+  material: blue
+  position: [7.2, 1.1, 14.4]
+- model: torus.obj
+  material: green
+  position: [9.6, 1.1, 14.4]
+- model: cube.obj
+  material: gold
+  position: [12.0, 1.1, 14.4]
+- model: sphere.obj
+  material: silver
+  position: [14.4, 1.1, 14.4]
+- model: torus.obj
+  material: gold
+  position: [16.8, 1.1, 14.4]
+- model: torus.obj
+  material: red
+  position: [-16.8, 1.1, 16.8]
+- model: cube.obj
+  material: green
+  position: [-14.4, 1.1, 16.8]
+- model: sphere.obj
+  material: red
+  position: [-12.0, 1.1, 16.8]
+- model: torus.obj
+  material: silver
+  position: [-9.6, 1.1, 16.8]
+- model: cube.obj
+  material: blue
+  position: [-7.2, 1.1, 16.8]
+- model: sphere.obj
+  material: red
+  position: [-4.8, 1.1, 16.8]
+- model: torus.obj
+  material: gold
+  position: [-2.4, 1.1, 16.8]
+- model: cube.obj
+  material: red
+  position: [0.0, 1.1, 16.8]
+- model: sphere.obj
+  material: green
+  position: [2.4, 1.1, 16.8]
+- model: torus.obj
+  material: blue
+  position: [4.8, 1.1, 16.8]
+- model: cube.obj
+  material: silver
+  position: [7.2, 1.1, 16.8]
+- model: sphere.obj
+  material: gold
+  position: [9.6, 1.1, 16.8]
+- model: torus.obj
+  material: silver
+  position: [12.0, 1.1, 16.8]
+- model: cube.obj
+  material: green
+  position: [14.4, 1.1, 16.8]
+- model: sphere.obj
+  material: red
+  position: [16.8, 1.1, 16.8]

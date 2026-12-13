@@ -1,0 +1,5 @@
+# 赤い市松模様
+color: [0.80, 0.06, 0.04]  # リニア RGB
+roughness: 0.4
+metallic: 0.0
+checker: 4  # UV 1 あたりの市松模様の数 (0 なら模様なし)

@@ -278,7 +278,7 @@ static void Frame() {
 }
 
 int main() {
-  if (!scene.Load()) return 1;
+  if (!scene.Load("assets/demo.scene")) return 1;
 
   instance = wgpu::CreateInstance();
 
